@@ -1,0 +1,55 @@
+services:
+  # Servidor Web Alvo que receberá os ataques simulados
+  nginx-proxy:
+    image: nginx:latest  # ou a versão que você estiver usando
+    container_name: Nginx-Proxy
+    ports:
+      - "80:80"
+    volumes:
+      - /home/juliano/soc-in-a-box/logs/nginx:/var/log/nginx
+    restart: always
+    networks:
+      - soc-network
+
+  # Centralizador de Logs (Banco de Dados do SIEM)
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: loki-siem
+    ports:
+      - "3101:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    restart: always
+    networks:
+      - soc-network
+
+  # Painel de Visualização e Alertas de Ataque
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana-dashboard
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    restart: always
+    networks:
+      - soc-network
+
+  # Agente de Coleta e Parse de Logs de Segurança
+    vpromtail:
+    image: grafana/promtail:latest
+    volumes:
+      - /home/juliano/soc-in-a-box/logs/nginx:/var/log/nginx  # <--- Dá acesso aos logs do Nginx
+      - ./promtail-config.yaml:/etc/promtail/config.yml 
+	  volumes:
+      - ./promtail/promtail-config.yaml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    restart: always
+    depends_on:
+      - loki
+    networks:
+      - soc-network
+
+networks:
+  soc-network:
+    driver: bridge
